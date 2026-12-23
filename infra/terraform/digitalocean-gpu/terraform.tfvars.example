@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (ignored by Git) and fill in. Nothing here is a secret.
+region              = "tor1"
+size                = "gpu-..."         # doctl compute size list
+image               = "..."             # an image slug that supports GPU droplets
+ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+# allowed_ssh_cidrs = ["203.0.113.7/32"]  # optional break-glass only
+# node_count         = 2              # one GPU each, up to 4
+# tailscale_tags     = ["tag:gpu"]
+# The auth key is NOT set here: export TF_VAR_tailscale_auth_key (see README).
+
+rke2_server = "100.64.0.10" # replace with your address
