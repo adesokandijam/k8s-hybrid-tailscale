@@ -1,0 +1,20 @@
+{{- if .Values.hostname }}
+# Reachable over Tailscale only: the private gateway. This chart has no public option on purpose.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  parentRefs:
+    - name: private
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - {{ .Values.hostname | quote }}
+  rules:
+    - timeouts:
+        request: {{ .Values.requestTimeout | quote }}   # the gateway default (15s) cuts off long answers
+      backendRefs:
+        - name: {{ .Release.Name }}
+          port: 80
+{{- end }}

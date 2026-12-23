@@ -1,0 +1,8 @@
+apiVersion: v2
+name: gpu-operator
+description: Wrapper chart for the NVIDIA GPU Operator
+version: 0.1.1
+dependencies:
+  - name: gpu-operator
+    version: v26.7.3
+    repository: https://helm.ngc.nvidia.com/nvidia

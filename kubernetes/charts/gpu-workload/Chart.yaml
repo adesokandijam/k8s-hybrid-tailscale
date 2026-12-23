@@ -1,0 +1,4 @@
+apiVersion: v2
+name: gpu-workload
+description: Personal chart for an app that needs a GPU (model servers such as vLLM). Runs only on GPU nodes.
+version: 0.1.1

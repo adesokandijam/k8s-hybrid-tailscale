@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+{{- $version := .Values.image.tag }}
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/version: {{ $version | quote }}
+spec:
+  replicas: {{ .Values.replicas }}
+  # A GPU can only be held by one pod: stop the old pod before starting the new one.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ .Release.Name | quote }}}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        app.kubernetes.io/version: {{ $version | quote }}
+    spec:
+      automountServiceAccountToken: false # no access to the Kubernetes API
+      enableServiceLinks: false
+      runtimeClassName: {{ .Values.gpu.runtimeClassName | quote }}
+      # GPU nodes only, and only apps like this one tolerate their taint.
+      nodeSelector: {node-pool: gpu}
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      {{- with .Values.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ . | quote }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.runAsUser }}
+        runAsGroup: {{ .Values.runAsUser }}
+        fsGroup: {{ .Values.runAsUser }}
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}@{{ .Values.image.digest }}"
+          {{- with .Values.command }}
+          command: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.args }}
+          args: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - {name: http, containerPort: {{ .Values.containerPort }}}
+          startupProbe:
+            httpGet: {path: {{ .Values.healthPath | quote }}, port: http}
+            periodSeconds: 10
+            failureThreshold: {{ mul .Values.startupMinutes 6 }}
+          readinessProbe:
+            httpGet: {path: {{ .Values.healthPath | quote }}, port: http}
+          livenessProbe:
+            httpGet: {path: {{ .Values.healthPath | quote }}, port: http}
+            periodSeconds: 30
+            failureThreshold: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          {{- $limits := merge (dict) (default (dict) .Values.resources.limits) (dict "nvidia.com/gpu" .Values.gpu.count) }}
+          resources:
+            {{- with .Values.resources.requests }}
+            requests: {{- toYaml . | nindent 14 }}
+            {{- end }}
+            limits: {{- toYaml $limits | nindent 14 }}
+          {{- with .Values.env }}
+          env: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.secretName }}
+          envFrom:
+            - secretRef: {name: {{ . | quote }}}
+          {{- end }}
+          volumeMounts:
+            {{- range $i, $w := .Values.writablePaths }}
+            - {name: writable-{{ $i }}, mountPath: {{ $w.path | quote }}}
+            {{- end }}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        {{- range $i, $w := .Values.writablePaths }}
+        - {name: writable-{{ $i }}, emptyDir: {sizeLimit: {{ $w.size }}}}
+        {{- end }}
+        - {name: shm, emptyDir: {medium: Memory, sizeLimit: {{ .Values.sharedMemory }}}}

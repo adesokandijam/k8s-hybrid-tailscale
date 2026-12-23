@@ -1,0 +1,32 @@
+# NVIDIA GPU Operator, for GPU nodes (none in the cluster yet).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gpu-operator
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/adesokandijam/k8s-hybrid-tailscale
+    targetRevision: main
+    path: kubernetes/infrastructure/gpu-operator
+    helm:
+      releaseName: gpu-operator
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gpu-operator
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    managedNamespaceMetadata:
+      labels:
+        # Its GPU pods need host access (privileged, host paths) to set up the node's runtime.
+        # Only this namespace is relaxed.
+        pod-security.kubernetes.io/enforce: privileged
+    retry:
+      limit: 5
+      backoff: {duration: 30s, factor: 2, maxDuration: 5m}

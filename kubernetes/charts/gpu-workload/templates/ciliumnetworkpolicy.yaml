@@ -1,0 +1,51 @@
+# Default deny in both directions. Only what is listed here is allowed.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  endpointSelector:
+    matchLabels: {app.kubernetes.io/instance: {{ .Release.Name | quote }}}
+  enableDefaultDeny: {ingress: true, egress: true}
+  {{- if or .Values.hostname .Values.network.allowFromApps }}
+  ingress:
+    {{- if .Values.hostname }}
+    # The private gateway's proxy, and only that one.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: private
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway
+      toPorts:
+        - ports: [{port: {{ .Values.containerPort | quote }}, protocol: TCP}]
+    {{- end }}
+    {{- range .Values.network.allowFromApps }}
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ .namespace | quote }}
+            app.kubernetes.io/instance: {{ .name | quote }}
+      toPorts:
+        - ports: [{port: {{ $.Values.containerPort | quote }}, protocol: TCP}]
+    {{- end }}
+  {{- else }}
+  ingress:
+    - {} # an empty rule allows nothing
+  {{- end }}
+  {{- if .Values.network.internet }}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports: [{port: "53", protocol: UDP}, {port: "53", protocol: TCP}]
+    # HTTPS to the internet to download models, never to private or cluster addresses.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      toPorts:
+        - ports: [{port: "443", protocol: TCP}]
+  {{- else }}
+  egress:
+    - {} # an empty rule allows nothing: all outgoing connections are blocked
+  {{- end }}

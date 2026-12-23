@@ -1,0 +1,43 @@
+image:
+  repository: ""
+  tag: ""       # a version, never "latest"
+  digest: ""    # sha256:... pins the exact image (required)
+imagePullSecret: ""
+
+replicas: 1     # 0 to switch it off without removing it
+containerPort: 8000   # must be above 1024: the app does not run as root
+runAsUser: 1000       # the user the image can run as, never 0
+healthPath: /health
+startupMinutes: 15    # how long a first start may take (model download, compile) before it is failed
+
+command: []     # replaces the image's entrypoint (leave empty to keep it)
+args: []        # arguments, for example the model name
+env: []         # plain settings only, never secrets
+secretName: ""  # an existing Secret to load as environment variables (for example a Hugging Face token)
+
+# GPUs. The pod runs only on nodes labelled node-pool=gpu and tolerates their taint; nothing else
+# does. It uses the NVIDIA runtime.
+gpu:
+  count: 1
+  runtimeClassName: nvidia
+
+resources:
+  requests: {cpu: "2", memory: 8Gi}
+  limits: {memory: 32Gi}   # the GPU limit comes from gpu.count
+
+# Folders the app may write to (the root filesystem is read-only). Each is an emptyDir on the
+# node's disk: it is lost when the pod restarts, so a model is downloaded again.
+writablePaths:
+  - {path: /tmp, size: 20Gi}
+  - {path: /cache, size: 40Gi}
+sharedMemory: 8Gi     # /dev/shm, which model servers need for their workers
+
+# Private only. Leave empty for no web address (reach it from another pod or kubectl exec).
+hostname: ""          # for example vllm.example.com
+requestTimeout: 10m   # longest a request may take through the gateway; model answers can be slow
+
+# Network access. Everything not listed is blocked. The private gateway can connect in when
+# hostname is set.
+network:
+  internet: false      # true: HTTPS (443) to the internet outside private ranges, to download models
+  allowFromApps: []    # apps that may call this one: [{namespace: web, name: frontend}]

@@ -1,0 +1,23 @@
+# GPU test (vLLM). Private address through the private gateway. Switch off with replicas: 0 in its values.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vllm-test
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/adesokandijam/k8s-hybrid-tailscale
+    targetRevision: main
+    path: kubernetes/apps/vllm-test
+    helm: {releaseName: vllm-test}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gpu-test
+  syncPolicy:
+    automated: {prune: false, selfHeal: true}
+    syncOptions: [CreateNamespace=true]
+    managedNamespaceMetadata: # for a namespace Argo CD creates
+      labels:
+        example.com/private-gateway: "true"
+        pod-security.kubernetes.io/enforce: restricted
