@@ -1,23 +1,20 @@
-# GPU test: vLLM serving Qwen2.5-32B-Instruct (bf16, public, Apache 2.0) on one 80 GB GPU. It was a
-# 0.5B model first (smoke test passed on 2026-12-19). Deployed by Argo CD. Memory budget estimates
-# are in kubernetes/charts/gpu-workload/examples/vllm-large.yaml; the real numbers are in the log.
-# It waits (Pending) until a GPU node exists, then starts by itself. Reach the API over Tailscale at
-#   https://vllm.example.com/v1  (OpenAI-compatible; model name Qwen/Qwen2.5-32B-Instruct)
-# It has no login: anyone on the tailnet can use it. Look at it with
+# GPU test: vLLM serving a small public model (Qwen2.5-0.5B-Instruct) on one GPU. Waits (Pending)
+# until a GPU node exists, then starts by itself. No web address: use `make port-forward`.
 #   kubectl -n gpu-test logs deploy/vllm-test
 #   kubectl -n gpu-test exec deploy/vllm-test -- nvidia-smi
-# Set replicas to 0 to switch it off without removing it. Image not scanned (large, test only).
+# For a model that fills an 80 GB GPU, add values-32b.yaml (see the README).
+# Replicas is 0 here: `make vllm` sets it to 1 and `make vllm-stop` sets it back to 0.
 gpu-workload:
   image:
     repository: vllm/vllm-openai
     tag: v0.35.0
     digest: sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56
-  hostname: "" # use kubectl port-forward; private gateway optional
-  replicas: 0   # switched off on 2026-12-19: set to 1 to run it again (needs a GPU node)
+  hostname: ""   # use kubectl port-forward; a private gateway is optional
+  replicas: 0
   args:
-    - Qwen/Qwen2.5-32B-Instruct
-    - --max-model-len=8192
-    - --gpu-memory-utilization=0.90
+    - Qwen/Qwen2.5-0.5B-Instruct
+    - --max-model-len=2048
+    - --gpu-memory-utilization=0.5
     - --port=8000
   env:
     - {name: HOME, value: /tmp/home}
@@ -30,14 +27,8 @@ gpu-workload:
     - {name: VLLM_NO_USAGE_STATS, value: "1"}
     - {name: DO_NOT_TRACK, value: "1"}
     - {name: HF_HUB_DISABLE_TELEMETRY, value: "1"}
-  # The download is about 65 GB: a long first start, and a big cache folder.
-  startupMinutes: 45
   resources:
-    requests: {cpu: "8", memory: 32Gi}
-    limits: {memory: 64Gi}
-  writablePaths:
-    - {path: /tmp, size: 30Gi}
-    - {path: /cache, size: 100Gi}
-  sharedMemory: 16Gi
+    requests: {cpu: "4", memory: 16Gi}
+    limits: {memory: 40Gi}
   network:
     internet: true   # to download the model from Hugging Face

@@ -33,7 +33,7 @@ resource "digitalocean_droplet" "gpu" {
     join            = var.rke2_join_token != ""
     rke2_token      = var.rke2_join_token
     gpu_driver      = var.gpu_driver
-    rke2_server = var.rke2_server
+    rke2_server     = var.rke2_server
     join_script_b64 = base64encode(file("${path.module}/../../../bootstrap/join-gpu-worker.sh"))
   }))
 }

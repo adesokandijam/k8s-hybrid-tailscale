@@ -7,12 +7,12 @@
 #   with AUTO_REBOOT=1 and RKE2_TOKEN_FILE set, so it needs no one at the keyboard.
 #
 # GPU_DRIVER picks who installs the NVIDIA driver and container toolkit:
-#   operator  (default) the GPU Operator rolls them out from Git (kubernetes/infrastructure/
-#             gpu-operator), the same version on every GPU node. This script installs neither
-#             and does not reboot. Needs the Operator's driver and toolkit switched on in Git
-#             (they are); without that a node gets no driver and no GPUs.
-#   host      this script installs a pinned driver and the toolkit on the machine, then reboots
-#             once. Only for a cluster whose Operator has its driver off.
+#   host      (default) this script installs a pinned driver and the toolkit on the machine, then
+#             reboots once. The GPU Operator's driver and toolkit are off. This is the tested path.
+#   operator  the GPU Operator rolls them out from Git. Does not work on RKE2 yet: the toolkit's
+#             nvidia runtime has no SystemdCgroup setting, so the Operator's validator fails
+#             (runc: expected cgroupsPath to be of format slice:prefix:name). Do not use it until
+#             that is fixed.
 #
 # Needs: the machine is on the tailnet, and the tailnet policy lets tag:gpu reach the server
 # (docs/runbooks/gpu-worker.md).
@@ -24,7 +24,7 @@ RKE2_VERSION=v1.36.6+rke2r1      # must match the server (bootstrap/up.sh)
 # cannot be reused: the server remembers the old node's password. Terraform adds a random part.
 NODE_NAME=${NODE_NAME:-$(hostname)}
 DONE=/var/lib/gpu-worker-joined
-GPU_DRIVER=${GPU_DRIVER:-operator}
+GPU_DRIVER=${GPU_DRIVER:-host}
 case "$GPU_DRIVER" in host|operator) ;; *) echo "error: GPU_DRIVER must be host or operator" >&2; exit 1;; esac
 
 [ "$(id -u)" -eq 0 ] || { echo "error: run as root (sudo)" >&2; exit 1; }

@@ -86,9 +86,9 @@ variable "tailscale_tags" {
 }
 
 variable "gpu_driver" {
-  description = "Who installs the NVIDIA driver: operator (the GPU Operator rolls it out from Git, the same on every node; the default) or host (the first-boot script installs it and reboots, for a cluster whose Operator driver is off)."
+  description = "Who installs the NVIDIA driver: host (the first-boot script installs it and reboots; the default and the tested way) or operator (the GPU Operator; does not work on RKE2 yet, see the README)."
   type        = string
-  default     = "operator"
+  default     = "host"
   validation {
     condition     = contains(["host", "operator"], var.gpu_driver)
     error_message = "gpu_driver must be host or operator."
@@ -104,7 +104,7 @@ variable "tailscale_ssh" {
 variable "rke2_server" {
   type = string
   validation {
-    condition = can(cidrhost("${var.rke2_server}/32", 0))
+    condition     = can(cidrhost("${var.rke2_server}/32", 0))
     error_message = "Provide an IPv4 address."
   }
 }

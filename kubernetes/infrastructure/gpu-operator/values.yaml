@@ -1,17 +1,15 @@
 # NVIDIA GPU Operator, adopted into Git to match what was already running (Helm v26.7.3,
 # installed by hand on 2026-11-30). Set up for GPU nodes; nodes without an NVIDIA GPU are not
 # touched: Node Feature Discovery labels the ones that have one.
-# Since 2026-12-21 the Operator also installs the driver and the container toolkit, so every GPU
-# node gets the same versions from this file (the Terraform default gpu_driver = operator).
+#
+# The driver and the container toolkit are installed on each machine by the first-boot script
+# (gpu_driver = host), so they are off here. They were switched on for one launch on 2026-12-23
+# and it failed: the toolkit's nvidia runtime had no SystemdCgroup setting on RKE2, so the
+# Operator's validator and then the device plugin never started and no GPU appeared.
 gpu-operator:
+  # The NVIDIA driver is installed on the node itself, not by the operator.
   driver:
-    enabled: true
-    # One version everywhere (the chart default today). It is built on the node when it joins.
-    version: "595.91.07"
-  # The toolkit sets up containerd with the NVIDIA runtime. RKE2 keeps containerd's files in its
-  # own folders, so the toolkit is told where.
+    enabled: false
+  # RKE2 already provides the NVIDIA runtime classes, so the toolkit installer stays off.
   toolkit:
-    enabled: true
-    env:
-      - {name: CONTAINERD_CONFIG, value: /var/lib/rancher/rke2/agent/etc/containerd/config.toml.tmpl}
-      - {name: CONTAINERD_SOCKET, value: /run/k3s/containerd/containerd.sock}
+    enabled: false
