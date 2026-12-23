@@ -22,7 +22,13 @@ make vllm
 make port-forward
 ```
 
-The vLLM example serves a 32B model and requires an 80 GB GPU and adequate RAM/disk. Use either Helm via Make or Argo CD, not both for the same releases. Operator-managed driver provisioning has not been tested end-to-end. Review the pinned versions and example RKE2 settings before deploying.
+The vLLM example serves a small 0.5B model. A 32B model that fills an 80 GB GPU is in `kubernetes/apps/vllm-test/values-32b.yaml` (see the comment in that file); it needs adequate RAM and disk. Use either Helm via Make or Argo CD, not both for the same releases. Review the pinned versions and example RKE2 settings before deploying.
+
+## Driver: the first-boot script, not the GPU Operator
+
+By default (`gpu_driver = "host"`) each droplet installs the NVIDIA driver and container toolkit itself and reboots once, and the GPU Operator provides the device plugin and discovery (its driver and toolkit are off). This is the tested path.
+
+Letting the GPU Operator install the driver (`gpu_driver = "operator"`) does not work on RKE2 yet. It was tried: the driver built and loaded, but the operator's validator failed with `runc create failed: expected cgroupsPath to be of format "slice:prefix:name" for systemd cgroups`, because the `nvidia` runtime that the toolkit wrote had no `SystemdCgroup = true`. No GPU was advertised. Do not use it, and do not switch on the Operator's driver or toolkit, until that is fixed and tested on one node.
 
 ## Commands
 

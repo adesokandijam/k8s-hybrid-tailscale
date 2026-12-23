@@ -1,6 +1,6 @@
 apiVersion: v2
 name: vllm-test
-version: 0.1.3
+version: 0.1.4
 dependencies:
   - name: gpu-workload
     version: 0.1.1

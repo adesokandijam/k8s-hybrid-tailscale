@@ -1,0 +1,19 @@
+# Qwen2.5-32B-Instruct (bf16) on one 80 GB GPU, using 90% of its memory. Add it on top of values.yaml:
+#   helm upgrade --install vllm-test kubernetes/apps/vllm-test -n gpu-test \
+#     -f kubernetes/apps/vllm-test/values-32b.yaml --set gpu-workload.replicas=1
+# Measured on an H100 80 GB: weights and engine 61.74 GiB, KV cache 7.4 GiB (25,600 tokens),
+# 3.12x concurrency at 8,192 tokens, 71,493 MiB of 81,559 MiB in use. About 62 GB to download.
+gpu-workload:
+  args:
+    - Qwen/Qwen2.5-32B-Instruct
+    - --max-model-len=8192
+    - --gpu-memory-utilization=0.90
+    - --port=8000
+  startupMinutes: 45
+  resources:
+    requests: {cpu: "8", memory: 32Gi}
+    limits: {memory: 64Gi}
+  writablePaths:
+    - {path: /tmp, size: 30Gi}
+    - {path: /cache, size: 100Gi}
+  sharedMemory: 16Gi
